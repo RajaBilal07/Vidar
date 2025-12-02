@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Eye, EyeOff, TrendingUp, Brain, BarChart3, Lock, Zap, ArrowRight, Loader2, CheckCircle, XCircle, Play, History } from 'lucide-react';
+import { tradingApi } from '../services/tradingApi';
 
 const MetaTrade = () => {
   const [showPassword, setShowPassword] = useState(false);
@@ -14,10 +15,7 @@ const MetaTrade = () => {
   const [isConnecting, setIsConnecting] = useState(false);
   const [tradingResults, setTradingResults] = useState(null);
   const [historicalSignals, setHistoricalSignals] = useState(null);
-
-  // API Base URL - adjust according to your backend
-  // const API_BASE_URL = 'http://localhost:8000';
-  const API_BASE_URL = 'https://vidar-ai.com';
+  const [autoTrade, setAutoTrade] = useState(true);
   // Load saved connection on component mount
   useEffect(() => {
     const savedConnection = localStorage.getItem('mt5_connection');
@@ -147,33 +145,17 @@ const MetaTrade = () => {
     setTradingResults(null);
 
     try {
-      // INTEGRATION: Using existing backend endpoint /run-cycle
-      const response = await fetch(`${API_BASE_URL}/run-cycle?auto_trade=false`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        }
+      const result = await tradingApi.runCycle(autoTrade);
+      setTradingResults({ 
+        success: true, 
+        message: '✅ Cycle de trading exécuté avec succès!',
+        data: result
       });
-
-      const result = await response.json();
-      
-      if (response.ok) {
-        setTradingResults({ 
-          success: true, 
-          message: '✅ Cycle de trading exécuté avec succès!',
-          data: result
-        });
-      } else {
-        setTradingResults({ 
-          success: false, 
-          message: `❌ Erreur lors de l'exécution: ${result.detail || 'Unknown error'}` 
-        });
-      }
     } catch (error) {
       console.error('Trading cycle error:', error);
       setTradingResults({ 
         success: false, 
-        message: '❌ Impossible de se connecter au serveur de trading' 
+        message: `❌ Erreur: ${error.message || 'Impossible de se connecter au serveur de trading'}` 
       });
     } finally {
       setIsLoading(false);
@@ -183,21 +165,12 @@ const MetaTrade = () => {
   // Get Historical Signals - USING EXISTING /signals ENDPOINT
   const handleGetSignals = async () => {
     try {
-      // INTEGRATION: Using existing backend endpoint /signals
-      const response = await fetch(`${API_BASE_URL}/signals?limit=10`);
-      const result = await response.json();
-      
-      if (response.ok) {
-        setHistoricalSignals(result);
-      } else {
-        setHistoricalSignals({ 
-          error: `Erreur: ${result.detail || 'Unknown error'}` 
-        });
-      }
+      const result = await tradingApi.getSignals(10);
+      setHistoricalSignals(result);
     } catch (error) {
       console.error('Get signals error:', error);
       setHistoricalSignals({ 
-        error: 'Impossible de récupérer les signaux historiques' 
+        error: `Erreur: ${error.message || 'Impossible de récupérer les signaux historiques'}` 
       });
     }
   };
@@ -506,6 +479,18 @@ const MetaTrade = () => {
                     </button>
                   </div>
 
+                  <div className="mb-3 p-2 rounded bg-gray-800/30 border border-gray-700/50">
+                    <label className="flex items-center gap-2 cursor-pointer text-xs">
+                      <input
+                        type="checkbox"
+                        checked={autoTrade}
+                        onChange={(e) => setAutoTrade(e.target.checked)}
+                        className="w-4 h-4 rounded border-gray-600 bg-gray-800 text-cyan-500 focus:ring-cyan-500"
+                      />
+                      <span className="text-gray-300">Auto Trade (Place trades automatically)</span>
+                    </label>
+                  </div>
+
                   <div className="flex gap-2 sm:gap-3">
                     <button 
                       onClick={handleRunTradingCycle}
@@ -518,7 +503,7 @@ const MetaTrade = () => {
                       }}
                     >
                       <Play size={14} />
-                      Tester le Trading
+                      {autoTrade ? 'Run & Trade' : 'Run Cycle'}
                     </button>
                     <button 
                       onClick={handleGetSignals}

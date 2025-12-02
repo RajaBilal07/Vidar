@@ -1,0 +1,36 @@
+# Vercel ignore file
+# Files/folders to exclude from deployment
+
+# Development files
+.env.local
+.env.development
+.env.test
+
+# Test files
+*.test.js
+*.test.jsx
+*.spec.js
+__tests__/
+coverage/
+
+# Documentation (optional - you can keep it if you want)
+DEPLOYMENT.md
+TESTING_CHECKLIST.md
+test-api.html
+
+# IDE files
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.temp
+

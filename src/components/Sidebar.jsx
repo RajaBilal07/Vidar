@@ -1,14 +1,16 @@
 // src/components/Sidebar.jsx
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { MessageSquare, TrendingUp, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { MessageSquare, TrendingUp, ChevronLeft, ChevronRight, X, LayoutDashboard, Brain, Settings } from 'lucide-react';
 
 const Sidebar = ({ isOpen, setIsOpen }) => {
   const location = useLocation();
 
   const menuItems = [
+    { name: 'Dashboard', path: '/', icon: LayoutDashboard },
     { name: 'IA (chat)', path: '/ia', icon: MessageSquare },
-    { name: 'Meta Trader', path: '/', icon: TrendingUp }
+    { name: 'Meta Trader', path: '/metatrade', icon: TrendingUp },
+    { name: 'Strategy', path: '/strategy', icon: Brain }
   ];
 
   const handleLinkClick = () => {

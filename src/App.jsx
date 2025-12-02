@@ -9,6 +9,8 @@ import Loader from "./components/Loader";
 // Pages
 import MetaTrade from "./pages/MetaTrade";
 import IA from "./pages/IA";
+import Dashboard from "./pages/Dashboard";
+import Strategy from "./pages/Strategy";
 
 function LayoutWrapper() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -37,8 +39,10 @@ function LayoutWrapper() {
 
         {/* Routes */}
         <Routes>
-          <Route path="/" element={<MetaTrade />} />
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/metatrade" element={<MetaTrade />} />
           <Route path="/ia" element={<IA />} />
+          <Route path="/strategy" element={<Strategy />} />
 
           {/* Catch-all route */}
           <Route path="*" element={<Navigate to="/" replace />} />

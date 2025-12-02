@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Integration Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #0a0a0a;
+            color: #e0e0e0;
+        }
+        .test-section {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .test-section h2 {
+            color: #00b8e6;
+            margin-top: 0;
+        }
+        button {
+            background: linear-gradient(135deg, rgba(0, 26, 40, 1) 0%, rgba(0, 115, 182, 1) 100%);
+            color: white;
+            border: 1px solid rgba(0, 184, 230, 0.4);
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            opacity: 0.9;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .result {
+            background: #0a0a0a;
+            border: 1px solid #333;
+            border-radius: 4px;
+            padding: 15px;
+            margin-top: 10px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+        }
+        .success {
+            color: #4ade80;
+        }
+        .error {
+            color: #f87171;
+        }
+        .loading {
+            color: #60a5fa;
+        }
+        .endpoint {
+            color: #a78bfa;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔗 VIDAR API Integration Test</h1>
+    <p>Test all API endpoints to verify frontend-backend integration</p>
+
+    <!-- Chat API Tests -->
+    <div class="test-section">
+        <h2>📱 Chat API (api.vidar-ai.com)</h2>
+        <button onclick="testChatHealth()">Test Health</button>
+        <button onclick="testChat()">Test Chat</button>
+        <button onclick="testAutoTrade()">Test Auto Trade</button>
+        <button onclick="testTradePreview()">Test Trade Preview</button>
+        <div id="chat-result" class="result"></div>
+    </div>
+
+    <!-- Trading API Tests -->
+    <div class="test-section">
+        <h2>📈 Trading API (vidar-ai.com)</h2>
+        <button onclick="testTradingHealth()">Test Health</button>
+        <button onclick="testSignals()">Test Signals</button>
+        <button onclick="testRunCycle()">Test Run Cycle</button>
+        <button onclick="testSchedulerStatus()">Test Scheduler Status</button>
+        <button onclick="testStrategyStatus()">Test Strategy Status</button>
+        <div id="trading-result" class="result"></div>
+    </div>
+
+    <!-- Strategy Tests -->
+    <div class="test-section">
+        <h2>🧠 Strategy Management</h2>
+        <button onclick="testSaveStrategy()">Test Save Strategy</button>
+        <button onclick="testLoadStrategy()">Test Load Strategy</button>
+        <button onclick="testDisableStrategy()">Test Disable Strategy</button>
+        <div id="strategy-result" class="result"></div>
+    </div>
+
+    <!-- Scheduler Tests -->
+    <div class="test-section">
+        <h2>⏰ Scheduler Control</h2>
+        <button onclick="testStartScheduler()">Start Scheduler</button>
+        <button onclick="testStopScheduler()">Stop Scheduler</button>
+        <button onclick="testSchedulerStatus()">Get Status</button>
+        <div id="scheduler-result" class="result"></div>
+    </div>
+
+    <!-- Trade Management -->
+    <div class="test-section">
+        <h2>💼 Trade Management</h2>
+        <button onclick="testManageTrades()">Manage Trades</button>
+        <div id="trades-result" class="result"></div>
+    </div>
+
+    <script>
+        const CHAT_API = 'https://api.vidar-ai.com';
+        const TRADING_API = 'https://vidar-ai.com';
+
+        function log(elementId, message, type = 'info') {
+            const el = document.getElementById(elementId);
+            const timestamp = new Date().toLocaleTimeString();
+            const className = type === 'error' ? 'error' : type === 'success' ? 'success' : 'loading';
+            el.innerHTML += `<div class="${className}">[${timestamp}] ${message}</div>`;
+            el.scrollTop = el.scrollHeight;
+        }
+
+        function clearLog(elementId) {
+            document.getElementById(elementId).innerHTML = '';
+        }
+
+        async function apiCall(baseUrl, endpoint, method = 'GET', body = null) {
+            const options = {
+                method,
+                headers: { 'Content-Type': 'application/json' }
+            };
+            if (body) options.body = JSON.stringify(body);
+            
+            try {
+                const response = await fetch(`${baseUrl}${endpoint}`, options);
+                const data = await response.json();
+                return { ok: response.ok, status: response.status, data };
+            } catch (error) {
+                return { ok: false, error: error.message };
+            }
+        }
+
+        // Chat API Tests
+        async function testChatHealth() {
+            clearLog('chat-result');
+            log('chat-result', `Testing: <span class="endpoint">GET ${CHAT_API}/health</span>`, 'loading');
+            const result = await apiCall(CHAT_API, '/health');
+            if (result.ok) {
+                log('chat-result', `✅ Success: ${JSON.stringify(result.data, null, 2)}`, 'success');
+            } else {
+                log('chat-result', `❌ Error: ${result.error || JSON.stringify(result.data)}`, 'error');
+            }
+        }
+
+        async function testChat() {
+            clearLog('chat-result');
+            log('chat-result', `Testing: <span class="endpoint">POST ${CHAT_API}/chat</span>`, 'loading');
+            const result = await apiCall(CHAT_API, '/chat', 'POST', {
+                question: 'What is EURUSD trend?',
+                symbols: ['EURUSD']
+            });
+            if (result.ok) {
+                log('chat-result', `✅ Success: ${JSON.stringify(result.data, null, 2)}`, 'success');
+            } else {
+                log('chat-result', `❌ Error: ${result.error || JSON.stringify(result.data)}`, 'error');
+            }
+        }
+
+        async function testAutoTrade() {
+            clearLog('chat-result');
+            log('chat-result', `Testing: <span class="endpoint">POST ${CHAT_API}/auto-trade</span>`, 'loading');
+            const result = await apiCall(CHAT_API, '/auto-trade', 'POST');
+            if (result.ok) {
+                log('chat-result', `✅ Success: ${JSON.stringify(result.data, null, 2)}`, 'success');
+            } else {
+                log('chat-result', `❌ Error: ${result.error || JSON.stringify(result.data)}`, 'error');
+            }
+        }
+
+        async function testTradePreview() {
+            clearLog('chat-result');
+            log('chat-result', `Testing: <span class="endpoint">POST ${CHAT_API}/trade/preview</span>`, 'loading');
+            const result = await apiCall(CHAT_API, '/trade/preview', 'POST', {
+                symbol: 'EURUSD',
+                side: 'buy',
+                risk_pips: 20,
+                tp_pips: 40
+            });
+            if (result.ok) {
+                log('chat-result', `✅ Success: ${JSON.stringify(result.data, null, 2)}`, 'success');
+            } else {
+                log('chat-result', `❌ Error: ${result.error || JSON.stringify(result.data)}`, 'error');
+            }
+        }
+
+        // Trading API Tests
+        async function testTradingHealth() {
+            clearLog('trading-result');
+            log('trading-result', `Testing: <span class="endpoint">GET ${TRADING_API}/health</span>`, 'loading');
+            const result = await apiCall(TRADING_API, '/health');
+            if (result.ok) {
+                log('trading-result', `✅ Success: ${JSON.stringify(result.data, null, 2)}`, 'success');
+            } else {
+                log('trading-result', `❌ Error: ${result.error || JSON.stringify(result.data)}`, 'error');
+            }
+        }
+
+        async function testSignals() {
+            clearLog('trading-result');
+            log('trading-result', `Testing: <span class="endpoint">GET ${TRADING_API}/signals?limit=10</span>`, 'loading');
+            const result = await apiCall(TRADING_API, '/signals?limit=10');
+            if (result.ok) {
+                log('trading-result', `✅ Success: Found ${result.data.count || 0} signals`, 'success');
+                log('trading-result', JSON.stringify(result.data, null, 2), 'info');
+            } else {
+                log('trading-result', `❌ Error: ${result.error || JSON.stringify(result.data)}`, 'error');
+            }
+        }
+
+        async function testRunCycle() {
+            clearLog('trading-result');
+            log('trading-result', `Testing: <span class="endpoint">POST ${TRADING_API}/run-cycle?auto_trade=false</span>`, 'loading');
+            const result = await apiCall(TRADING_API, '/run-cycle?auto_trade=false', 'POST');
+            if (result.ok) {
+                log('trading-result', `✅ Success: Cycle executed`, 'success');
+                log('trading-result', JSON.stringify(result.data, null, 2), 'info');
+            } else {
+                log('trading-result', `❌ Error: ${result.error || JSON.stringify(result.data)}`, 'error');
+            }
+        }
+
+        async function testStrategyStatus() {
+            clearLog('trading-result');
+            log('trading-result', `Testing: <span class="endpoint">GET ${TRADING_API}/strategy/status</span>`, 'loading');
+            const result = await apiCall(TRADING_API, '/strategy/status');
+            if (result.ok) {
+                log('trading-result', `✅ Success: ${JSON.stringify(result.data, null, 2)}`, 'success');
+            } else {
+                log('trading-result', `❌ Error: ${result.error || JSON.stringify(result.data)}`, 'error');
+            }
+        }
+
+        // Strategy Tests
+        async function testSaveStrategy() {
+            clearLog('strategy-result');
+            log('strategy-result', `Testing: <span class="endpoint">POST ${TRADING_API}/strategy/save</span>`, 'loading');
+            const result = await apiCall(TRADING_API, '/strategy/save', 'POST', {
+                strategy_text: 'When RSI < 30 and EMA20 > EMA50, buy. When RSI > 70, sell.',
+                description: 'Test Strategy'
+            });
+            if (result.ok) {
+                log('strategy-result', `✅ Success: Strategy saved`, 'success');
+                log('strategy-result', JSON.stringify(result.data, null, 2), 'info');
+            } else {
+                log('strategy-result', `❌ Error: ${result.error || JSON.stringify(result.data)}`, 'error');
+            }
+        }
+
+        async function testLoadStrategy() {
+            clearLog('strategy-result');
+            log('strategy-result', `Testing: <span class="endpoint">GET ${TRADING_API}/strategy/load</span>`, 'loading');
+            const result = await apiCall(TRADING_API, '/strategy/load');
+            if (result.ok) {
+                log('strategy-result', `✅ Success: ${JSON.stringify(result.data, null, 2)}`, 'success');
+            } else {
+                log('strategy-result', `❌ Error: ${result.error || JSON.stringify(result.data)}`, 'error');
+            }
+        }
+
+        async function testDisableStrategy() {
+            clearLog('strategy-result');
+            log('strategy-result', `Testing: <span class="endpoint">POST ${TRADING_API}/strategy/disable</span>`, 'loading');
+            const result = await apiCall(TRADING_API, '/strategy/disable', 'POST');
+            if (result.ok) {
+                log('strategy-result', `✅ Success: ${JSON.stringify(result.data, null, 2)}`, 'success');
+            } else {
+                log('strategy-result', `❌ Error: ${result.error || JSON.stringify(result.data)}`, 'error');
+            }
+        }
+
+        // Scheduler Tests
+        async function testStartScheduler() {
+            clearLog('scheduler-result');
+            log('scheduler-result', `Testing: <span class="endpoint">POST ${TRADING_API}/scheduler/start</span>`, 'loading');
+            const result = await apiCall(TRADING_API, '/scheduler/start', 'POST');
+            if (result.ok) {
+                log('scheduler-result', `✅ Success: ${JSON.stringify(result.data, null, 2)}`, 'success');
+            } else {
+                log('scheduler-result', `❌ Error: ${result.error || JSON.stringify(result.data)}`, 'error');
+            }
+        }
+
+        async function testStopScheduler() {
+            clearLog('scheduler-result');
+            log('scheduler-result', `Testing: <span class="endpoint">POST ${TRADING_API}/scheduler/stop</span>`, 'loading');
+            const result = await apiCall(TRADING_API, '/scheduler/stop', 'POST');
+            if (result.ok) {
+                log('scheduler-result', `✅ Success: ${JSON.stringify(result.data, null, 2)}`, 'success');
+            } else {
+                log('scheduler-result', `❌ Error: ${result.error || JSON.stringify(result.data)}`, 'error');
+            }
+        }
+
+        async function testSchedulerStatus() {
+            clearLog('scheduler-result');
+            log('scheduler-result', `Testing: <span class="endpoint">GET ${TRADING_API}/scheduler/status</span>`, 'loading');
+            const result = await apiCall(TRADING_API, '/scheduler/status');
+            if (result.ok) {
+                log('scheduler-result', `✅ Success: ${JSON.stringify(result.data, null, 2)}`, 'success');
+            } else {
+                log('scheduler-result', `❌ Error: ${result.error || JSON.stringify(result.data)}`, 'error');
+            }
+        }
+
+        // Trade Management
+        async function testManageTrades() {
+            clearLog('trades-result');
+            log('trades-result', `Testing: <span class="endpoint">POST ${TRADING_API}/trades/manage</span>`, 'loading');
+            const result = await apiCall(TRADING_API, '/trades/manage', 'POST');
+            if (result.ok) {
+                log('trades-result', `✅ Success: ${JSON.stringify(result.data, null, 2)}`, 'success');
+            } else {
+                log('trades-result', `❌ Error: ${result.error || JSON.stringify(result.data)}`, 'error');
+            }
+        }
+    </script>
+</body>
+</html>
+

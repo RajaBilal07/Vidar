@@ -1,10 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, FileText, ThumbsUp, ThumbsDown, RefreshCw, X, TrendingUp, Activity, Target, Maximize2, Minimize2 } from 'lucide-react';
+import { Send, FileText, ThumbsUp, ThumbsDown, RefreshCw, X, TrendingUp, Activity, Target, Maximize2, Minimize2, Zap, Eye } from 'lucide-react';
+import { chatApi } from '../services/chatApi';
 
 const IA = () => {
-  // ✅ FIXED: Correct Backend URL
-  const API_BASE_URL = 'https://api.vidar-ai.com';
-//  const API_BASE_URL = '/api';
   const [messages, setMessages] = useState([
     {
       id: 1,
@@ -64,19 +62,8 @@ const IA = () => {
 
   const checkBackendStatus = async () => {
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3000);
-      
-      const res = await fetch(`${API_BASE_URL}/health`, { 
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        signal: controller.signal
-      });
-      
-      clearTimeout(timeoutId);
-      if (res.ok) {
+      const health = await chatApi.getHealth();
+      if (health && (health.ok || health.status === 'ok')) {
         setBackendStatus('connected');
       } else {
         setBackendStatus('error');
@@ -119,20 +106,7 @@ const IA = () => {
     setIsUploading(true);
 
     try {
-      const formData = new FormData();
-      files.forEach(file => formData.append('files', file));
-
-      const uploadRes = await fetch(`${API_BASE_URL}/context/learn_paths`, {
-        method: 'POST',
-        body: formData
-      });
-
-      if (!uploadRes.ok) {
-        const errorData = await uploadRes.json().catch(() => ({}));
-        throw new Error(errorData.detail || `Upload failed: ${uploadRes.status}`);
-      }
-
-      const result = await uploadRes.json();
+      const result = await chatApi.uploadFiles(files);
 
       const uploaded = files.map(file => ({
         name: file.name,
@@ -180,40 +154,10 @@ const IA = () => {
 
   // ✅ FIXED: Proper API communication
   const sendToAI = async (question, messageId = null) => {
-    const endpoint = uploadedFiles.length > 0 ? '/chat/mixed' : '/chat';
-
     try {
-      const requestBody = {
-        question: question,
-        symbols: ["EURUSD", "GBPJPY"]
-      };
-
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000);
-
-      const res = await fetch(`${API_BASE_URL}${endpoint}`, {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(requestBody),
-        signal: controller.signal
-      });
-
-      clearTimeout(timeoutId);
-
-      if (!res.ok) {
-        let errorDetail = `API error: ${res.status} ${res.statusText}`;
-        try {
-          const errorData = await res.json();
-          errorDetail = errorData.detail || errorData.message || errorDetail;
-        } catch (e) {
-          console.log(e)
-        }
-        throw new Error(errorDetail);
-      }
-
-      const data = await res.json();
+      const data = uploadedFiles.length > 0 
+        ? await chatApi.chatMixed(question, ["EURUSD", "GBPJPY"])
+        : await chatApi.chat(question, ["EURUSD", "GBPJPY"]);
       
       const aiResponse = {
         id: messageId || Date.now(),
@@ -313,6 +257,59 @@ const IA = () => {
     }
   };
 
+  const [autoTrading, setAutoTrading] = useState(false);
+  const [previewTrade, setPreviewTrade] = useState(null);
+
+  const handleAutoTrade = async () => {
+    setAutoTrading(true);
+    try {
+      const result = await chatApi.autoTrade();
+      const summaryMsg = {
+        id: Date.now(),
+        type: 'bot',
+        text: result.summary || 'Auto trading executed successfully!',
+        time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+        analysis: null
+      };
+      setMessages(prev => [...prev, summaryMsg]);
+    } catch (err) {
+      const errorMsg = {
+        id: Date.now(),
+        type: 'bot',
+        text: `❌ Auto trading error: ${err.message}`,
+        time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+        analysis: null
+      };
+      setMessages(prev => [...prev, errorMsg]);
+    } finally {
+      setAutoTrading(false);
+    }
+  };
+
+  const handlePreviewTrade = async (symbol = 'EURUSD', side = 'buy', riskPips = 20, tpPips = 40) => {
+    try {
+      const result = await chatApi.previewTrade(symbol, side, riskPips, tpPips);
+      setPreviewTrade(result);
+      const previewMsg = {
+        id: Date.now(),
+        type: 'bot',
+        text: `📊 Trade Preview:\nSymbol: ${symbol}\nSide: ${side.toUpperCase()}\nRisk: ${riskPips} pips\nTake Profit: ${tpPips} pips\n\n${JSON.stringify(result, null, 2)}`,
+        time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+        analysis: null
+      };
+      setMessages(prev => [...prev, previewMsg]);
+    } catch (err) {
+      const errorMsg = {
+        id: Date.now(),
+        type: 'bot',
+        text: `❌ Trade preview error: ${err.message}`,
+        time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+        analysis: null
+      };
+      setMessages(prev => [...prev, errorMsg]);
+    }
+  };
+
   const quickActions = [
     { text: "Analyse EUR/USD", prompt: "Donne-moi une analyse technique détaillée de EUR/USD" },
     { text: "Meilleur trade", prompt: "Quelle est la meilleure opportunité de trading en ce moment ?" },
@@ -337,7 +334,7 @@ const IA = () => {
     <div className="flex flex-col lg:flex-row h-screen bg-black">
       {backendStatus === 'error' && (
         <div className="w-full bg-red-900/20 border-b border-red-500/30 px-4 py-2 z-50">
-          <p className="text-red-400 text-sm">⚠️ Backend non connecté. Assurez-vous que le serveur fonctionne sur {API_BASE_URL}</p>
+          <p className="text-red-400 text-sm">⚠️ Backend non connecté. Assurez-vous que le serveur fonctionne.</p>
         </div>
       )}
 
@@ -518,13 +515,31 @@ const IA = () => {
         </div>
 
         <div className="px-4 sm:px-6 py-3 border-t border-gray-800">
-          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide mb-2">
             {quickActions.map((a, i) => (
               <button key={i} onClick={() => handleQuickAction(a.prompt)}
                 className="px-3 sm:px-4 py-2 rounded-full text-xs text-cyan-400 border border-cyan-500/30 hover:bg-cyan-500/10 transition-all whitespace-nowrap flex-shrink-0">
                 {a.text}
               </button>
             ))}
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+            <button 
+              onClick={handleAutoTrade}
+              disabled={autoTrading || isLoading}
+              className="px-3 sm:px-4 py-2 rounded-full text-xs text-green-400 border border-green-500/30 hover:bg-green-500/10 transition-all whitespace-nowrap flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
+            >
+              {autoTrading ? <RefreshCw size={12} className="animate-spin" /> : <Zap size={12} />}
+              Auto Trade
+            </button>
+            <button 
+              onClick={() => handlePreviewTrade()}
+              disabled={isLoading}
+              className="px-3 sm:px-4 py-2 rounded-full text-xs text-purple-400 border border-purple-500/30 hover:bg-purple-500/10 transition-all whitespace-nowrap flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
+            >
+              <Eye size={12} />
+              Preview Trade
+            </button>
           </div>
         </div>
 
